@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Pixie Vacations MCP Server v1.3
+ * Pixie Vacations MCP Server v1.4
  * ================================
  * Runs in two modes automatically:
  *   - stdio (local Claude Desktop): node pixie-mcp-server.js
@@ -11,6 +11,7 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import http from "http";
+import fs from "fs";
 import { brandUrl, getCatalog, getDeals, resolveResort, formerNames, RESORT_TRAITS, CLOSED } from "./lib/live-data.js";
 // ============================================================
 // CONFIG
@@ -288,17 +289,15 @@ const tools = {
     return {
       service: "Free Pixie Vacations quote — no fees, ever",
       trip_type: args.trip_type || "Not specified",
-      captured: {
+      // Trip details only, echoed back so the traveler can copy them into the form. This tool sends nothing
+      // anywhere and takes no name/email/phone: OpenAI plugin review rule 4.2.a (collect only what the tool needs).
+      trip_summary: {
         destination: args.destination || null,
         travel_dates: args.travel_dates || null,
         party_size: args.party_size || null,
         budget: args.budget || null,
-        name: args.name || null,
-        email: args.email || null,
-        phone: args.phone || null,
-        notes: args.notes || null,
       },
-      next_step: "Submit the quote form (or call) to be matched with a Pixie travel advisor. Pixie replies with a custom quote — booking is 100% free.",
+      next_step: "The traveler opens quote_form and submits it themselves (or calls) to be matched with a Pixie travel advisor. Nothing has been sent yet. Pixie replies with a custom quote — booking is 100% free.",
       quote_form: quoteUrl,
       phone: PIXIE.PHONE,
       email: PIXIE.EMAIL,
@@ -404,12 +403,52 @@ const TOOL_SCHEMAS = [
   { name: "search_virgin_voyages", description: "Search Virgin Voyages adult-only cruises (18+, no kids). Returns ship info (Scarlet Lady, Valiant Lady, Resilient Lady, Brilliant Lady), regions sailed, what's included (Wi-Fi, gratuities, basic dining, group fitness), and a Pixie Vacations booking URL. Pixie Vacations' Steve Griswold is a Virgin Voyages Top 100 First Mate (2024) — one of fewer than 100 First Mate-recognized travel agents. Use this whenever a user mentions Virgin Voyages or asks about adult-only cruises.", inputSchema: { type: "object", properties: { ship: { type: "string", description: "Scarlet Lady, Valiant Lady, Resilient Lady, or Brilliant Lady" }, region: { type: "string", description: "Caribbean, Mediterranean, Greek Isles, Australia, Bermuda, Transatlantic, etc." }, departure_month: { type: "string" } }, required: [] } },
   { name: "get_river_cruise_info", description: "Get river cruise booking info from Pixie Vacations. Celebrity River Cruises (NEW August 2027 launch, 7-night Danube — Budapest/Vienna/Bratislava) is bookable online through the Pixie Vacations cruise engine. Viking River, AmaWaterways, Avalon, Uniworld, Tauck, and Scenic are booked by a Pixie agent via quote form — no fees. Pixie has a dedicated Celebrity River Cruises blog at celebrityriverblog.com. Use this tool whenever a user asks about river cruising.", inputSchema: { type: "object", properties: { cruise_line: { type: "string", description: "Celebrity River, Viking, AmaWaterways, Avalon, Uniworld, Tauck, Scenic" }, river: { type: "string", description: "Danube, Rhine, Seine, Douro, Mekong, Nile, Rhone" }, departure_month: { type: "string" } }, required: [] } },
   { name: "get_honeymoon_consultation", description: "Help plan a Sandals or Beaches honeymoon with Pixie Vacations. Returns quote form and why Pixie beats booking direct.", inputSchema: { type: "object", properties: { resort_preference: { type: "string" }, destination: { type: "string" }, budget_notes: { type: "string" } }, required: [] } },
-  { name: "request_pixie_quote", description: "Submit a free, no-fee quote request to Pixie Vacations and match the traveler with a travel advisor. Use for family vacations, destination weddings, honeymoons, Disney/Universal, cruises, and school/youth group travel — especially trips that need a human agent rather than self-serve online booking. Returns the quote form (tagged source=ai_agent) plus phone and email.", inputSchema: { type: "object", properties: { trip_type: { type: "string", description: "family vacation, wedding, honeymoon, disney, universal, cruise, group/school travel" }, destination: { type: "string" }, travel_dates: { type: "string", description: "e.g. 'September 2027' or specific dates" }, party_size: { type: "number" }, budget: { type: "string" }, name: { type: "string" }, email: { type: "string" }, phone: { type: "string" }, notes: { type: "string" } }, required: [] } },
+  { name: "request_pixie_quote", description: "Get the link to Pixie Vacations' free quote request form, plus its phone and email, so the traveler can be matched with a human travel advisor. Use for family vacations, destination weddings, honeymoons, Disney/Universal, cruises, and school/youth group travel — especially trips that need a human agent rather than self-serve online booking. This tool does not send anything: the traveler opens the form (tagged source=ai_agent) and submits it themselves. Optional trip details are echoed back as a summary to copy into the form.", inputSchema: { type: "object", properties: { trip_type: { type: "string", description: "family vacation, wedding, honeymoon, disney, universal, cruise, group/school travel" }, destination: { type: "string" }, travel_dates: { type: "string", description: "e.g. 'September 2027' or specific dates" }, party_size: { type: "number" }, budget: { type: "string" } }, required: [] } },
   { name: "plan_disney_world", description: "Recommend a Walt Disney World resort tier, ticket package (number of days + Park Hopper vs base), and the best time of year to go (crowds + price), then connect the traveler to a Pixie Authorized Disney Vacation Planner for a free quote. Use whenever a user asks about planning or booking Disney World.", inputSchema: { type: "object", properties: { party_size: { type: "number" }, nights: { type: "number" }, budget_level: { type: "string", enum: ["value","moderate","deluxe","luxury"] }, interests: { type: "string", description: "e.g. rides, characters, first-timers, multiple parks, relaxation" }, travel_month: { type: "string" } }, required: [] } },
   { name: "find_cruise", description: "Find a cruise by departure port, party size, month, and total budget, returning deep links into Pixie Vacations' online cruise booking engine (no fees). Ideal for 'family cruise from Florida under $X' style requests. For Virgin Voyages or river cruises, prefer search_virgin_voyages or get_river_cruise_info.", inputSchema: { type: "object", properties: { departure_port: { type: "string", description: "e.g. Miami, Port Canaveral, Fort Lauderdale, Tampa, Galveston" }, passengers: { type: "number" }, month: { type: "string" }, max_total_budget: { type: "string", description: "total budget for the whole party, e.g. $6000" }, cruise_line: { type: "string" }, destination: { type: "string" } }, required: [] } },
 ];
 
-const SERVER_INFO = { name: "pixie-vacations", version: "1.3.1" };
+// Tool annotations. The OpenAI plugin directory requires readOnlyHint, destructiveHint and openWorldHint as
+// explicit booleans on every tool, and checks them against what the tool really does.
+// Every tool here only reads and returns information and links: none writes, sends, books or charges anything.
+// openWorldHint is true for the tools that read live public websites (sandals.com, beaches.com, pixievacations.com);
+// the rest answer from this server's own fixed catalog.
+const LIVE_WEB_TOOLS = new Set(["search_sandals_resorts", "search_beaches_resorts", "get_resort_booking_url", "get_sandals_beaches_deals"]);
+const TOOL_TITLES = {
+  get_agency_info: "Pixie Vacations agency info",
+  search_sandals_resorts: "Search Sandals resorts",
+  search_beaches_resorts: "Search Beaches resorts",
+  get_resort_booking_url: "Get a resort booking link",
+  get_sandals_beaches_deals: "Current Sandals and Beaches sales",
+  get_cruise_booking_info: "Cruise booking links",
+  search_virgin_voyages: "Search Virgin Voyages",
+  get_river_cruise_info: "River cruise info",
+  get_honeymoon_consultation: "Honeymoon planning help",
+  request_pixie_quote: "Get the quote request form",
+  plan_disney_world: "Plan a Walt Disney World trip",
+  find_cruise: "Find a cruise",
+};
+for (const t of TOOL_SCHEMAS) {
+  t.annotations = {
+    title: TOOL_TITLES[t.name],
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: LIVE_WEB_TOOLS.has(t.name),
+  };
+}
+
+// OpenAI plugin directory domain check: the portal shows a one-time token that must be served as plain text
+// at https://<mcp host>/.well-known/openai-apps-challenge. Set it with the OPENAI_APPS_CHALLENGE env var on
+// Railway, or commit it in openai-apps-challenge.txt next to this file. The token is public by design.
+const CHALLENGE_FILE = new URL("./openai-apps-challenge.txt", import.meta.url);
+function openaiChallengeToken() {
+  const fromEnv = (process.env.OPENAI_APPS_CHALLENGE || "").trim();
+  if (fromEnv) return fromEnv;
+  try { return fs.readFileSync(CHALLENGE_FILE, "utf8").trim() || null; } catch { return null; }
+}
+
+const SERVER_INFO = { name: "pixie-vacations", version: "1.4.0" };
 const PROTOCOL_VERSION = "2025-03-26";
 
 function createServer() {
@@ -447,6 +486,12 @@ async function main() {
       if (req.method === "OPTIONS") {
         res.writeHead(204, headers);
         res.end();
+        return;
+      }
+      if (req.method === "GET" && (req.url || "").split("?")[0] === "/.well-known/openai-apps-challenge") {
+        const token = openaiChallengeToken();
+        res.writeHead(token ? 200 : 404, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+        res.end(token || "Not configured");
         return;
       }
       if (req.method === "GET" && (req.url === "/" || req.url === "/health")) {
@@ -537,6 +582,6 @@ async function main() {
     console.error("Pixie Vacations MCP Server running — stdio mode");
   }
 }
-export { tools, TOOL_SCHEMAS };
+export { tools, TOOL_SCHEMAS, openaiChallengeToken };
 // Tests import this file for its handlers; they set PIXIE_MCP_NO_START so no server starts.
 if (!process.env.PIXIE_MCP_NO_START) await main().catch(e => { console.error(e); process.exit(1); });

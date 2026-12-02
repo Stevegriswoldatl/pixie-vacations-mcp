@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "pixie-vacations": {
+      "type": "streamable-http",
+      "url": "https://pixie-vacations-mcp-production.up.railway.app/mcp"
+    }
+  }
+}

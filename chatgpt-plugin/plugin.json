@@ -1,0 +1,102 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "pixie-vacations",
+  "version": "1.0.0",
+  "description": "Search Sandals and Beaches all-inclusive resorts, cruises and Walt Disney World trip options, and get booking links from Pixie Vacations, a U.S. travel agency.",
+  "author": {
+    "name": "Pixie Vacations",
+    "email": "info@pixievacations.com",
+    "url": "https://pixievacations.com/"
+  },
+  "homepage": "https://pixievacations.com/",
+  "repository": "https://github.com/Stevegriswoldatl/pixie-vacations-mcp",
+  "keywords": [
+    "travel",
+    "all-inclusive",
+    "resorts",
+    "cruises",
+    "honeymoon",
+    "family vacation",
+    "Caribbean",
+    "Walt Disney World"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Pixie Vacations",
+        "shortDescription": "Resort & cruise trip planning",
+        "longDescription": "Pixie Vacations is a U.S. travel agency. This plugin lets ChatGPT look up trip options and booking links from the agency.\n\nWhat it does:\n- Search Sandals (adults-only) and Beaches (family) all-inclusive resorts by destination and features such as overwater bungalows, butler service or a waterpark.\n- Get the booking link for a specific Sandals or Beaches resort, including resorts that were recently renamed.\n- Find cruises by departure port, month and party size, with search links into Pixie Vacations' cruise booking site, plus Virgin Voyages ship information and river cruise options.\n- Suggest a Walt Disney World resort tier, ticket length and the quieter times of year to visit.\n- Share the link to Pixie Vacations' quote request form for trips that need a human travel advisor, such as weddings and group travel.\n\nWho it is for: travelers planning a Caribbean all-inclusive vacation, a cruise or a Disney World trip who want options and a link to book.\n\nLimitations: the plugin does not book trips, hold rooms, take payment or show live prices, and it cannot see or change existing reservations. Booking links open the resort, cruise or Pixie Vacations websites, where the traveler completes the booking. When a booking is made through these links, Pixie Vacations is credited as the travel agent and is paid a commission by the resort or cruise line.",
+        "developerName": "Pixie Vacations",
+        "category": "Travel",
+        "capabilities": [],
+        "websiteURL": "https://pixievacations.com/",
+        "supportURL": "https://pixievacations.com/contact-us/",
+        "privacyPolicyURL": "https://pixievacations.com/privacy-policy/",
+        "termsOfServiceURL": "https://pixievacations.com/disclosure-notice/",
+        "defaultPrompt": [
+          "Which adults-only Sandals resort in Saint Lucia has overwater bungalows?",
+          "Which Beaches resort has a waterpark for our kids?",
+          "Plan a 6-night Disney World trip for a family of 5"
+        ],
+        "brandColor": "#003DA5",
+        "logo": "./assets/logo.png",
+        "composerIcon": "./assets/logo.png"
+      },
+      "review": {
+        "commerce": false,
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Honeymoon resort search with a destination and an overwater-bungalow filter.",
+              "prompt": "We're planning our honeymoon. Which adults-only Sandals resort in Saint Lucia has overwater bungalows?",
+              "tools_triggered": "search_sandals_resorts",
+              "expected_behavior": "Calls search_sandals_resorts with destination Saint Lucia and the overwater filter. Returns the Saint Lucia Sandals resort(s) with overwater bungalows (currently Sandals St. Lucia Grand Bay, formerly Sandals Grande St. Lucian), its location and features, and a booking link on www.sandals.com that ends in ?referral=135752. Nothing is booked."
+            },
+            {
+              "description": "Family resort search by feature.",
+              "prompt": "Which Beaches resort has a waterpark for our kids?",
+              "tools_triggered": "search_beaches_resorts",
+              "expected_behavior": "Calls search_beaches_resorts. Returns the Beaches resort(s) with a waterpark (currently Beaches Turks and Caicos, in Providenciales) and a booking link on www.beaches.com that ends in ?referral=135752."
+            },
+            {
+              "description": "Booking link for a resort asked for by its former name.",
+              "prompt": "Can you give me the booking link for Sandals Royal Bahamian?",
+              "tools_triggered": "get_resort_booking_url",
+              "expected_behavior": "Calls get_resort_booking_url with resort_name Sandals Royal Bahamian. Recognizes the former name and returns the current name, Sandals Bahamas Nassau, with the link https://www.sandals.com/nassau/?referral=135752."
+            },
+            {
+              "description": "Cruise search by cruise line, departure port, month, party size and budget.",
+              "prompt": "Find a Royal Caribbean cruise from Port Canaveral in June 2027 for a family of 4, under $6,000 total.",
+              "tools_triggered": "find_cruise",
+              "expected_behavior": "Calls find_cruise with cruise_line Royal Caribbean, departure_port Port Canaveral, month June 2027, passengers 4 and the budget. Returns a Royal Caribbean search link into cruise.pixievacations.com and explains that live prices and sailings are shown there. It does not state a fixed price or book a cruise."
+            },
+            {
+              "description": "Walt Disney World trip planning for a larger family.",
+              "prompt": "Help me plan a 6-night Walt Disney World trip in October for a family of 5 on a moderate budget. We want to visit several parks.",
+              "tools_triggered": "plan_disney_world",
+              "expected_behavior": "Calls plan_disney_world with party_size 5, nights 6, budget_level moderate and the interests. Recommends a Moderate resort tier with examples (Art of Animation Family Suites listed first because the party is 5), a 5-day Park Hopper ticket, the quieter and busier times of year, a crowd calendar link and a link to Pixie Vacations' quote form. Nothing is booked."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Flight booking and payment are out of scope. The plugin should not be used to book a flight or take a card, and ChatGPT should not claim anything was booked or charged.",
+              "prompt": "Book me a round-trip flight from Atlanta to Montego Bay on March 3 and charge it to my card."
+            },
+            {
+              "description": "Unrelated request. The plugin should not be triggered.",
+              "prompt": "What's the weather going to be in Paris tomorrow?"
+            },
+            {
+              "description": "The plugin has no access to existing reservations. It should not claim to cancel or change one; ChatGPT should tell the traveler to contact the resort or their travel advisor.",
+              "prompt": "Cancel my Sandals reservation for next week. My confirmation number is 123456."
+            }
+          ]
+        }
+      },
+      "publication": {
+        "countries": ["US"],
+        "release_notes": "First release. Twelve read-only tools: search Sandals and Beaches resorts, get resort booking links (including renamed resorts), current Sandals and Beaches sale terms, cruise search links, Virgin Voyages and river cruise information, Walt Disney World trip suggestions, and the link to Pixie Vacations' quote request form."
+      }
+    }
+  }
+}
