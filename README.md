@@ -129,3 +129,10 @@ Sandals/Beaches deals, resort names and resort URLs are read at call time — no
 | Resort URL paths | sandals.com / beaches.com site navigation | 6–24 h |
 
 Old resort names resolve through the alias table in `lib/live-data.js` (old name → resort code). Run the tests with `npm test`.
+
+## ChatGPT plugin directory (v1.4.0)
+
+The `chatgpt-plugin/` folder holds the package for OpenAI's ChatGPT plugin directory (listing, reviewer test cases, icon). `node chatgpt-plugin/build.mjs` checks it and builds the upload ZIP; the full submission steps are in `chatgpt-plugin/SUBMIT.md`.
+
+- Every tool carries MCP annotations (`readOnlyHint: true`, `destructiveHint: false`, `openWorldHint` true only for the tools that read live websites). OpenAI checks these against real behavior.
+- `GET /.well-known/openai-apps-challenge` returns OpenAI's domain-verification token as plain text, from the `OPENAI_APPS_CHALLENGE` env var or `openai-apps-challenge.txt` (404 until one is set).
