@@ -86,10 +86,10 @@ test("get_resort_booking_url: old name -> current resort URL; closed resort -> c
   assert.deepEqual(c.alternatives.map((a) => a.name).sort(), ["Beaches Jamaica Negril", "Beaches Turks and Caicos"]);
 });
 
-test("over-water list: Caribbean Cay, South Coast, Grand Bay, Royal Barbados, St. Vincent — not Nassau", async () => {
+test("over-water list: Caribbean Cay, South Coast, Grand Bay, St. Vincent — not Nassau, not Royal Barbados", async () => {
   useFixtures();
   const names = (await tools.search_sandals_resorts({ overwater_only: true, max_results: 50 })).map((r) => r.name).sort();
-  assert.deepEqual(names, ["Sandals Jamaica Caribbean Cay", "Sandals Jamaica South Coast", "Sandals Royal Barbados", "Sandals St. Lucia Grand Bay", "Sandals St. Vincent"]);
+  assert.deepEqual(names, ["Sandals Jamaica Caribbean Cay", "Sandals Jamaica South Coast", "Sandals St. Lucia Grand Bay", "Sandals St. Vincent"]);
   const stl = (await tools.search_sandals_resorts({ destination: "Saint Lucia" })).map((r) => r.name);
   assert.equal(stl.length, 3);
 });
