@@ -30,6 +30,23 @@ test("beaches.com/sale: sale name, credits, book-by date", () => {
   assert.equal(d.book_by, "2026-11-02");
 });
 
+test("brand sale named without the word 'sale' (Black Friday Unlocked, 2026-12-04) still counts", () => {
+  const d = parseBrandSale(`<html><title>Sandals® Black Friday Unlocked: 65% Off + $2,250 Credit</title>
+    <meta name="description" content="Get up to 65% off and up to $2,250 credit with the Sandals® Black Friday Sale.">
+    <p>Booking Window: Now – December 7, 2026</p><p>Instant Credit Travel Window: Now – December 31, 2028</p></html>`);
+  assert.equal(d.sale_name, "Black Friday Unlocked");
+  assert.equal(d.book_by, "2026-12-07");
+  assert.equal(d.instant_credit, 2250);
+});
+
+test("Pixie deals page: the weekly 7-7-7 'book by' date is never taken as the sale's date", () => {
+  const html = `<div><p>sandals · St. Lucia</p><p>Sandals St. Lucia La Toc</p><p>Black Friday Sale · up to $2,250</p></div>
+    <ul><li><strong>Sandals:</strong> an extra 7% off select rooms, 7 resorts, book by December 8, 2026</li></ul>`;
+  const d = parsePixieDeals(html);
+  assert.equal(d.sandals.sale_name, "Black Friday Sale");
+  assert.equal(d.sandals.book_by, null);
+});
+
 test("brand parser returns no usable sale for an unrelated page", () => {
   const d = parseBrandSale("<html><title>Sandals® Resorts | Caribbean All-Inclusive</title></html>");
   assert.equal(d.sale_name, null);
