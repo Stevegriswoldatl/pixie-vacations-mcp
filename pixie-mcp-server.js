@@ -471,7 +471,7 @@ function openaiChallengeToken() {
   try { return fs.readFileSync(CHALLENGE_FILE, "utf8").trim() || null; } catch { return null; }
 }
 
-const SERVER_INFO = { name: "pixie-vacations", version: "1.4.0" };
+const SERVER_INFO = { name: "pixie-vacations", version: "1.5.0" };
 const PROTOCOL_VERSION = "2025-03-26";
 
 function createServer() {
