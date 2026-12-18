@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fixture } from "./helpers.js";
-import { parseBrandSale, parsePixieDeals, parse777, parseResortCodes, toISODate } from "../lib/parsers.js";
+import { parseBrandSale, parsePixieDeals, parse777, parseResortCodes, parseNavResorts, toISODate } from "../lib/parsers.js";
 import { buildCatalog, resolveResort } from "../lib/live-data.js";
 
 test("toISODate handles the date styles the sources use", () => {
@@ -110,4 +110,17 @@ test("alias resolution: old names -> current resort; closed resort -> closed", (
   assert.equal(closed.closed.name, "Beaches Ocho Rios");
   assert.equal(closed.closed.closed, "2025-05-31");
   assert.equal(resolveResort(c, "Sandals Atlantis Moon Base"), null);
+});
+
+test("nav links: a link cut in two by a payload chunk boundary is put back together (St. Vincent '/sa/', 2026-12-18)", () => {
+  // What sandals.com/sale/ served that day: the href split across two streamed chunks, then repeated whole.
+  const html = String.raw`<script>self.__next_f.push([1,"5f:{\"id\":2246,\"content\":\"Sandals St. Vincent\",\"href\":\"/sa"])</script><script>self.__next_f.push([1,"ndals-saint-vincent/\",\"target\":\"_self\"}"])</script>`
+    + String.raw`<script>self.__next_f.push([1,"{\"id\":2246,\"content\":\"Sandals St. Vincent\",\"href\":\"/sandals-saint-vincent/\"}"])</script>`;
+  assert.deepEqual(parseNavResorts(html), [{ name: "Sandals St. Vincent", path: "/sandals-saint-vincent/" }]);
+});
+
+test("nav links: when one name shows two paths, the one seen most often wins (longer on a tie)", () => {
+  const link = (href) => `{"content":"Sandals St. Vincent","href":"${href}"}`;
+  assert.equal(parseNavResorts(link("/sa") + link("/sandals-saint-vincent/") + link("/sandals-saint-vincent/"))[0].path, "/sandals-saint-vincent/");
+  assert.equal(parseNavResorts(link("/sa") + link("/sandals-saint-vincent/"))[0].path, "/sandals-saint-vincent/");
 });
